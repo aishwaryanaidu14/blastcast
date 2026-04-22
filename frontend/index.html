@@ -1,0 +1,882 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Blastcast</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@300;400;500&family=Syne:wght@700;800&display=swap" rel="stylesheet" />
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      min-height: 100vh;
+      background: #0a0f0d;
+      font-family: 'DM Mono', 'Courier New', monospace;
+      color: #e8f5e9;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 24px 16px;
+    }
+
+    #card {
+      width: 100%; max-width: 640px;
+      background: #0e1a14;
+      border: 1px solid #1a3328;
+      border-radius: 16px;
+      overflow: hidden;
+    }
+
+    .section        { padding: 20px 20px 0; }
+    .section-inner  { padding: 0 20px; }
+    .section-groups { padding: 18px 20px 20px; }
+    .section-footer { padding: 18px 20px; border-top: 1px solid #1a3328; background: #0b1610; }
+    .divider        { height: 1px; background: #1a3328; margin: 20px 0 0; }
+
+    .field-label {
+      font-size: 11px; color: #4caf6e;
+      letter-spacing: 0.1em; display: block; margin-bottom: 10px;
+    }
+    .field-label span { color: #2e5e42; margin-left: 6px; font-weight: 400; }
+
+    textarea {
+      width: 100%; background: #071209;
+      border: 1px solid #1a3328; border-radius: 10px;
+      padding: 12px 14px; color: #e8f5e9;
+      font-size: 14px; font-family: 'DM Mono', monospace;
+      resize: vertical; line-height: 1.6;
+      transition: border-color 0.2s; min-height: 100px;
+    }
+    textarea:focus { outline: none; border-color: #25D366; }
+
+    .char-count { text-align: right; font-size: 11px; color: #2e5e42; margin-top: 6px; }
+
+    /* ── Mode cards ── */
+    .mode-cards {
+      display: grid;
+      grid-template-columns: 1fr 1fr 1fr;
+      gap: 8px;
+      margin-bottom: 20px;
+    }
+    .mode-card {
+      background: #071209;
+      border: 1px solid #1a3328;
+      border-radius: 10px;
+      padding: 14px 12px;
+      cursor: pointer;
+      transition: all 0.18s ease;
+      text-align: center;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .mode-card:hover  { border-color: #25D366; transform: translateY(-1px); }
+    .mode-card.active { border-color: #25D366; background: rgba(37,211,102,0.08); }
+    .mode-card .mode-icon { font-size: 20px; margin-bottom: 6px; }
+    .mode-card .mode-title {
+      font-family: 'Syne', sans-serif;
+      font-size: 11px; font-weight: 700;
+      color: #8ab59a; letter-spacing: 0.04em;
+    }
+    .mode-card.active .mode-title { color: #25D366; }
+    .mode-card .mode-desc { font-size: 9px; color: #2e5e42; margin-top: 4px; line-height: 1.4; }
+
+    /* ── Drop zone ── */
+    .drop-zone {
+      display: block;
+      border: 1px dashed #1a3328;
+      border-radius: 10px;
+      padding: 16px;
+      text-align: center;
+      cursor: pointer;
+      background: #071209;
+      transition: all 0.2s ease;
+      margin-bottom: 10px;
+    }
+    .drop-zone:hover, .drop-zone.drag-active {
+      border-color: #25D366;
+      background: rgba(37,211,102,0.04);
+    }
+    .drop-zone .dz-icon { font-size: 20px; margin-bottom: 5px; }
+    .drop-zone .dz-main { font-size: 13px; color: #4caf6e; }
+    .drop-zone .dz-sub  { font-size: 11px; color: #2e5e42; margin-top: 3px; }
+
+    /* ── Media previews ── */
+    #media-previews {
+      display: none; flex-wrap: wrap; gap: 8px; margin-bottom: 10px;
+    }
+    .media-thumb {
+      position: relative; width: 72px; height: 72px;
+      border-radius: 8px; overflow: hidden;
+      border: 1px solid #1a3328; background: #071209;
+      flex-shrink: 0; transition: transform 0.15s ease;
+    }
+    .media-thumb:hover { transform: scale(1.02); }
+    .media-thumb img { width: 100%; height: 100%; object-fit: cover; }
+    .media-thumb .video-placeholder {
+      width: 100%; height: 100%;
+      display: flex; flex-direction: column;
+      align-items: center; justify-content: center;
+      gap: 3px; font-size: 9px; color: #4caf6e;
+      padding: 0 4px; text-align: center; overflow: hidden;
+    }
+    .media-thumb .size-badge {
+      position: absolute; bottom: 3px; left: 3px;
+      background: rgba(0,0,0,0.7); border-radius: 4px;
+      font-size: 9px; color: #aaa; padding: 1px 4px;
+    }
+    .media-thumb .remove-btn {
+      position: absolute; top: 3px; right: 3px;
+      width: 18px; height: 18px; border-radius: 50%;
+      background: rgba(220,50,50,0.9);
+      border: none; color: #fff; font-size: 10px; cursor: pointer;
+      display: flex; align-items: center; justify-content: center;
+      opacity: 0; transition: opacity 0.15s ease;
+    }
+    .media-thumb:hover .remove-btn { opacity: 1; }
+    @media (hover: none) { .media-thumb .remove-btn { opacity: 1; } }
+    .add-more-btn {
+      width: 72px; height: 72px; border-radius: 8px;
+      border: 1px dashed #1a3328; background: #071209;
+      display: flex; flex-direction: column;
+      align-items: center; justify-content: center;
+      cursor: pointer; color: #2e5e42;
+      gap: 3px; font-size: 11px;
+      font-family: 'DM Mono', monospace;
+      transition: border-color 0.2s;
+    }
+    .add-more-btn:hover { border-color: #25D366; }
+    .add-more-btn .plus { font-size: 18px; }
+
+    /* ── CSV upload ── */
+    #csv-zone {
+      display: block;
+      border: 1px dashed #1a3328;
+      border-radius: 10px;
+      padding: 14px 16px;
+      text-align: center;
+      cursor: pointer;
+      background: #071209;
+      transition: all 0.2s ease;
+      margin-bottom: 8px;
+    }
+    #csv-zone:hover { border-color: #34B7F1; background: rgba(52,183,241,0.03); }
+    #csv-zone .dz-icon { font-size: 18px; margin-bottom: 4px; }
+    #csv-zone .dz-main { font-size: 13px; color: #34B7F1; }
+    #csv-zone .dz-sub  { font-size: 11px; color: #2e5e42; margin-top: 3px; }
+    #csv-status {
+      font-size: 11px; color: #2e5e42; margin-bottom: 8px; display: none;
+    }
+
+    /* ── Groups header ── */
+    .groups-header {
+      display: flex; justify-content: space-between;
+      align-items: center; margin-bottom: 12px;
+      gap: 8px; flex-wrap: wrap;
+    }
+    .groups-label { font-size: 11px; color: #4caf6e; letter-spacing: 0.1em; }
+    .count-badge {
+      margin-left: 8px; background: #1a3328;
+      color: #25D366; padding: 2px 8px;
+      border-radius: 20px; font-size: 10px;
+    }
+    #select-all-btn {
+      background: none; border: none; color: #4caf6e; font-size: 11px;
+      cursor: pointer; letter-spacing: 0.05em;
+      text-decoration: underline; font-family: 'DM Mono', monospace;
+    }
+
+    #search-input {
+      width: 100%; background: #071209;
+      border: 1px solid #1a3328; border-radius: 8px;
+      padding: 10px 14px; color: #e8f5e9;
+      font-size: 13px; font-family: 'DM Mono', monospace;
+      margin-bottom: 12px; transition: border-color 0.2s;
+    }
+    #search-input:focus { outline: none; border-color: #25D366; }
+
+    #group-grid {
+      display: flex; flex-direction: column;
+      gap: 8px; max-height: 320px;
+      overflow-y: auto; padding-right: 2px;
+    }
+
+    .group-card {
+      background: #071209; border: 1px solid #1a3328;
+      border-radius: 10px; padding: 10px 12px;
+      display: flex; align-items: center; gap: 10px;
+      cursor: pointer; transition: all 0.18s ease;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .group-card:hover  { transform: translateY(-1px); border-color: #25D366; }
+    .group-card:active { transform: scale(0.98); }
+    .group-card.selected { border-color: #25D366; background: rgba(37,211,102,0.08); }
+    .group-avatar {
+      width: 36px; height: 36px; border-radius: 9px; flex-shrink: 0;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 11px; font-weight: 500; color: #fff; opacity: 0.7;
+    }
+    .group-card.selected .group-avatar { opacity: 1; }
+    .group-info { min-width: 0; flex: 1; }
+    .group-name {
+      font-size: 12px; font-weight: 500; color: #8ab59a;
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+    .group-card.selected .group-name { color: #e8f5e9; }
+    .group-check {
+      width: 17px; height: 17px; border-radius: 50%;
+      border: 2px solid #1a3328; background: transparent;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 9px; color: #fff; flex-shrink: 0; margin-left: auto;
+      transition: all 0.15s ease;
+    }
+    .group-card.selected .group-check { border-color: #25D366; background: #25D366; }
+
+    /* ── Progress ── */
+    #progress-box {
+      display: none; margin-bottom: 14px;
+      background: #071209; border: 1px solid #1a3328;
+      border-radius: 10px; padding: 12px 14px;
+    }
+    #progress-box.visible { display: block; }
+    .progress-top {
+      display: flex; justify-content: space-between;
+      margin-bottom: 8px; font-size: 12px; color: #4caf6e;
+    }
+    .progress-track { height: 4px; background: #1a3328; border-radius: 2px; overflow: hidden; }
+    #progress-fill {
+      height: 100%; width: 0%;
+      background: linear-gradient(90deg, #128C7E, #25D366);
+      border-radius: 2px; transition: width 0.4s ease;
+    }
+
+    /* ── Results checklist ── */
+    #results-box {
+      display: none; margin-bottom: 14px;
+      background: #071209; border: 1px solid #1a3328;
+      border-radius: 10px; padding: 14px;
+      max-height: 280px; overflow-y: auto;
+    }
+    #results-box.visible { display: block; }
+    .results-title {
+      font-size: 11px; color: #4caf6e; letter-spacing: 0.1em;
+      margin-bottom: 10px; display: flex;
+      justify-content: space-between; align-items: center;
+    }
+    .results-summary { font-size: 10px; color: #2e5e42; }
+    .result-item {
+      display: flex; align-items: center; gap: 10px;
+      padding: 6px 0; border-bottom: 1px solid #0e1a14;
+      font-size: 12px;
+    }
+    .result-item:last-child { border-bottom: none; }
+    .result-icon { font-size: 14px; flex-shrink: 0; width: 20px; text-align: center; }
+    .result-name { flex: 1; color: #8ab59a; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .result-item.success .result-name { color: #e8f5e9; }
+    .result-item.failed  .result-name { color: #e53935; }
+    .result-type { font-size: 9px; color: #2e5e42; flex-shrink: 0; }
+
+    /* ── Send button ── */
+    #send-btn {
+      width: 100%; padding: 14px; background: #1a3328;
+      border: none; border-radius: 10px; color: #2e5e42;
+      font-size: 13px; font-family: 'Syne', sans-serif;
+      font-weight: 700; letter-spacing: 0.04em; cursor: not-allowed;
+      transition: all 0.2s ease; -webkit-tap-highlight-color: transparent;
+    }
+    #send-btn.active { background: linear-gradient(135deg, #25D366, #128C7E); color: #fff; cursor: pointer; }
+    #send-btn.active:hover { transform: translateY(-2px); box-shadow: 0 8px 30px rgba(37,211,102,0.35); }
+    #send-btn.active:active { transform: scale(0.98); }
+
+    /* ── Animations ── */
+    @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.4} }
+    .pulse { animation: pulse 1.5s ease-in-out infinite; }
+    @keyframes popIn { from{transform:scale(0.8);opacity:0} to{transform:scale(1);opacity:1} }
+    .pop-in { animation: popIn 0.4s cubic-bezier(0.175,0.885,0.32,1.275); }
+
+    ::-webkit-scrollbar { width: 4px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: #1e3a2f; border-radius: 2px; }
+
+    @media (min-width: 480px) {
+      body { padding: 32px 20px; }
+      .section { padding: 24px 24px 0; }
+      .section-inner { padding: 0 24px; }
+      .section-groups { padding: 20px 24px 24px; }
+      .section-footer { padding: 20px 24px; }
+      .media-thumb, .add-more-btn { width: 80px; height: 80px; }
+      .group-card { padding: 12px 14px; gap: 12px; }
+      .group-avatar { width: 38px; height: 38px; }
+      .group-name { font-size: 13px; }
+      #send-btn { font-size: 14px; }
+    }
+    @media (min-width: 640px) { body { padding: 40px 24px; } }
+    @media (max-width: 400px) {
+      .mode-cards { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- ── Login Screen ── -->
+  <div id="login-screen" style="
+    display:flex;flex-direction:column;align-items:center;
+    justify-content:center;min-height:100vh;width:100%;padding:20px;
+  ">
+    <div style="
+      width:100%;max-width:360px;
+      background:#0e1a14;border:1px solid #1a3328;
+      border-radius:16px;padding:32px 28px;
+    ">
+      <h2 style="font-family:'Syne',sans-serif;font-size:22px;font-weight:800;color:#fff;margin-bottom:6px;">
+        Blast<span style="color:#25D366">cast</span>
+      </h2>
+      <p style="font-size:11px;color:#4caf6e;margin-bottom:28px;letter-spacing:0.08em;">SIGN IN TO CONTINUE</p>
+      <form id="login-form">
+        <label style="font-size:11px;color:#4caf6e;letter-spacing:0.1em;display:block;margin-bottom:8px;">USERNAME</label>
+        <input id="login-username" type="text" placeholder="admin" style="
+          width:100%;background:#071209;border:1px solid #1a3328;border-radius:8px;
+          padding:10px 14px;color:#e8f5e9;font-size:13px;font-family:'DM Mono',monospace;
+          margin-bottom:16px;transition:border-color 0.2s;outline:none;
+        "/>
+        <label style="font-size:11px;color:#4caf6e;letter-spacing:0.1em;display:block;margin-bottom:8px;">PASSWORD</label>
+        <input id="login-password" type="password" placeholder="••••••••" style="
+          width:100%;background:#071209;border:1px solid #1a3328;border-radius:8px;
+          padding:10px 14px;color:#e8f5e9;font-size:13px;font-family:'DM Mono',monospace;
+          margin-bottom:8px;transition:border-color 0.2s;outline:none;
+        "/>
+        <p id="login-error" style="font-size:11px;color:#e53935;min-height:16px;margin-bottom:16px;"></p>
+        <button type="submit" style="
+          width:100%;padding:13px;
+          background:linear-gradient(135deg,#25D366,#128C7E);
+          border:none;border-radius:10px;color:#fff;
+          font-size:14px;font-family:'Syne',sans-serif;
+          font-weight:700;letter-spacing:0.05em;cursor:pointer;
+        ">SIGN IN</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- ── App Screen ── -->
+  <div id="app-screen" style="display:none;flex-direction:column;align-items:center;width:100%;padding:24px 16px;">
+
+    <div style="width:100%;max-width:640px;display:flex;justify-content:flex-end;margin-bottom:16px;">
+      <button id="logout-btn" style="
+        background:none;border:1px solid #1a3328;border-radius:8px;
+        color:#4caf6e;font-size:11px;font-family:'DM Mono',monospace;
+        padding:6px 14px;cursor:pointer;letter-spacing:0.05em;
+      ">SIGN OUT</button>
+    </div>
+
+    <div id="card">
+
+      <!-- ── STEP 1: Message ── -->
+      <div class="section">
+        <label class="field-label">YOUR MESSAGE</label>
+        <textarea id="message-input" rows="4" placeholder="Type the message you want to broadcast..."></textarea>
+        <div class="char-count"><span id="char-count">0</span> characters</div>
+      </div>
+
+      <div class="divider"></div>
+
+      <!-- ── STEP 2: Send Mode ── -->
+      <div class="section" style="padding-bottom:0;">
+        <label class="field-label">SEND MODE</label>
+        <div class="mode-cards">
+          <div class="mode-card active" data-mode="text">
+            <div class="mode-icon">✍️</div>
+            <div class="mode-title">TEXT ONLY</div>
+            <div class="mode-desc">Send a plain text message</div>
+          </div>
+          <div class="mode-card" data-mode="image-caption">
+            <div class="mode-icon">🖼️</div>
+            <div class="mode-title">IMAGE + CAPTION</div>
+            <div class="mode-desc">1 image with your text as caption</div>
+          </div>
+          <div class="mode-card" data-mode="bulk">
+            <div class="mode-icon">📦</div>
+            <div class="mode-title">BULK MEDIA</div>
+            <div class="mode-desc">Multiple files, text sent first</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ── Media section (hidden for text-only mode) ── -->
+      <div id="media-section" class="section-inner" style="display:none;padding-bottom:0;">
+        <label class="field-label" id="media-label">ATTACH IMAGE</label>
+        <label for="file-input" id="drop-zone" class="drop-zone">
+          <input type="file" id="file-input" accept="image/*,video/*" multiple style="display:none"/>
+          <div class="dz-icon">📎</div>
+          <div class="dz-main">Drop files here or <u>click to browse</u></div>
+          <div class="dz-sub" id="dz-sub-text">JPG, PNG, GIF supported</div>
+        </label>
+        <div id="media-previews"></div>
+        <div style="height:16px;"></div>
+      </div>
+
+      <div class="divider"></div>
+
+      <!-- ── STEP 3: Recipients ── -->
+
+      <!-- Groups -->
+      <div class="section-groups">
+        <div class="groups-header">
+          <span class="groups-label">
+            SEND TO GROUPS
+            <span class="count-badge" id="count-badge">0 / 0 selected</span>
+          </span>
+          <div style="display:flex;gap:12px;align-items:center;">
+            <button id="refresh-btn" title="Refresh groups" style="
+              background:none;border:none;color:#2e5e42;font-size:18px;
+              cursor:pointer;padding:0;line-height:1;transition:color 0.2s,transform 0.4s;
+            ">↻</button>
+            <button id="select-all-btn">Select all</button>
+          </div>
+        </div>
+        <input type="text" id="search-input" placeholder="Search groups..." />
+        <div id="group-grid"></div>
+        <p style="font-size:11px;color:#2e5e42;margin-top:10px;line-height:1.6;">
+          Missing a group? Open it on your phone then hit ↻ to refresh.
+        </p>
+      </div>
+
+      <div style="height:1px;background:#1a3328;"></div>
+
+      <!-- CSV -->
+      <div class="section-groups" style="padding-top:16px;">
+        <label class="field-label">
+          SEND TO PHONE NUMBERS
+          <span>upload a CSV · one number per row · e.g. 919876543210</span>
+        </label>
+        <label for="csv-input" id="csv-zone">
+          <input type="file" id="csv-input" accept=".csv,text/csv" style="display:none"/>
+          <div class="dz-icon">📋</div>
+          <div class="dz-main">Upload CSV file</div>
+          <div class="dz-sub">One phone number per row · country code included · no header needed</div>
+        </label>
+        <div id="csv-status"></div>
+      </div>
+
+      <!-- Footer -->
+      <div class="section-footer">
+        <div id="progress-box">
+          <div class="progress-top">
+            <span class="pulse" id="progress-label">Broadcasting...</span>
+            <span id="progress-count">0 / 0</span>
+          </div>
+          <div class="progress-track"><div id="progress-fill"></div></div>
+        </div>
+
+        <!-- Results checklist -->
+        <div id="results-box">
+          <div class="results-title">
+            <span>DELIVERY REPORT</span>
+            <span class="results-summary" id="results-summary"></span>
+          </div>
+          <div id="results-list"></div>
+        </div>
+
+        <button id="send-btn">BROADCAST TO 0 RECIPIENTS</button>
+      </div>
+
+    </div>
+  </div>
+
+  <script>
+    const API    = "https://blastcast-backend.onrender.com";
+    const COLORS = ["#25D366","#128C7E","#075E54","#34B7F1","#00BFA5","#43A047","#1E88E5","#8E24AA"];
+
+    // ── State ──
+    let GROUPS      = [];
+    let selected    = [];       // selected group IDs
+    let csvNumbers  = [];       // parsed phone numbers from CSV
+    let mediaFiles  = [];       // { file, name, type, size, url }
+    let sendMode    = "text";   // text | image-caption | bulk
+    let appStatus   = "idle";
+    let searchQuery = "";
+
+    const $ = id => document.getElementById(id);
+    const messageInput  = $("message-input");
+    const charCount     = $("char-count");
+    const fileInput     = $("file-input");
+    const dropZone      = $("drop-zone");
+    const mediaPreviews = $("media-previews");
+    const mediaSection  = $("media-section");
+    const mediaLabel    = $("media-label");
+    const dzSubText     = $("dz-sub-text");
+    const searchInput   = $("search-input");
+    const groupGrid     = $("group-grid");
+    const countBadge    = $("count-badge");
+    const selectAllBtn  = $("select-all-btn");
+    const refreshBtn    = $("refresh-btn");
+    const csvInput      = $("csv-input");
+    const csvStatus     = $("csv-status");
+    const sendBtn       = $("send-btn");
+    const progressBox   = $("progress-box");
+    const progressLabel = $("progress-label");
+    const progressCount = $("progress-count");
+    const progressFill  = $("progress-fill");
+    const resultsBox    = $("results-box");
+    const resultsList   = $("results-list");
+    const resultsSummary= $("results-summary");
+
+    // ────────────────────────────────────────────
+    // AUTH
+    // ────────────────────────────────────────────
+    async function checkAuth() {
+      try {
+        const res  = await fetch(`${API}/auth/check`, { credentials: "include" });
+        const data = await res.json();
+        if (data.loggedIn) { showScreen("app"); loadGroups(); }
+        else showScreen("login");
+      } catch { showScreen("login"); }
+    }
+
+    $("login-form").addEventListener("submit", async e => {
+      e.preventDefault();
+      $("login-error").textContent = "";
+      try {
+        const res  = await fetch(`${API}/auth/login`, {
+          method: "POST", credentials: "include",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            username: $("login-username").value.trim(),
+            password: $("login-password").value,
+          }),
+        });
+        const data = await res.json();
+        if (data.success) { showScreen("app"); loadGroups(); }
+        else $("login-error").textContent = "Invalid credentials";
+      } catch { $("login-error").textContent = "Could not connect to server"; }
+    });
+
+    $("logout-btn").addEventListener("click", async () => {
+      await fetch(`${API}/auth/logout`, { method: "POST", credentials: "include" });
+      selected = []; mediaFiles = []; GROUPS = []; csvNumbers = []; searchQuery = "";
+      showScreen("login");
+    });
+
+    function showScreen(name) {
+      $("login-screen").style.display = name === "login" ? "flex" : "none";
+      $("app-screen").style.display   = name === "app"   ? "flex" : "none";
+    }
+
+    // ────────────────────────────────────────────
+    // SEND MODE
+    // ────────────────────────────────────────────
+    document.querySelectorAll(".mode-card").forEach(card => {
+      card.addEventListener("click", () => {
+        document.querySelectorAll(".mode-card").forEach(c => c.classList.remove("active"));
+        card.classList.add("active");
+        sendMode = card.dataset.mode;
+
+        if (sendMode === "text") {
+          mediaSection.style.display = "none";
+          mediaFiles = [];
+          renderMedia();
+        } else if (sendMode === "image-caption") {
+          mediaSection.style.display = "block";
+          mediaLabel.textContent = "ATTACH IMAGE";
+          dzSubText.textContent = "Single file · JPG, PNG, GIF, MP4, MOV";
+          fileInput.multiple     = false;
+          fileInput.accept       = "image/*,video/*";
+        } else {
+          mediaSection.style.display = "block";
+          mediaLabel.textContent = "ATTACH FILES";
+          dzSubText.textContent  = "Images & videos · up to 10 files";
+          fileInput.multiple     = true;
+          fileInput.accept       = "image/*,video/*";
+        }
+        updateUI();
+      });
+    });
+
+    // ────────────────────────────────────────────
+    // GROUPS
+    // ────────────────────────────────────────────
+    async function loadGroups() {
+      groupGrid.innerHTML = `<div style="font-size:12px;color:#2e5e42;padding:10px 0;">Loading groups...</div>`;
+      try {
+        const res  = await fetch(`${API}/whatsapp/groups`, { credentials: "include" });
+        const data = await res.json();
+        GROUPS = data.map(g => ({
+          id:     g.id,
+          name:   g.name,
+          avatar: g.name.slice(0, 2).toUpperCase(),
+        }));
+        renderGroups();
+      } catch {
+        groupGrid.innerHTML = `<div style="font-size:12px;color:#e53935;padding:10px 0;">Failed to load groups</div>`;
+      }
+    }
+
+    function renderGroups() {
+      const filtered = GROUPS.filter(g => g.name.toLowerCase().includes(searchQuery.toLowerCase()));
+      const sorted   = [
+        ...filtered.filter(g =>  selected.includes(g.id)),
+        ...filtered.filter(g => !selected.includes(g.id)),
+      ];
+      groupGrid.innerHTML = "";
+      sorted.forEach((g, i) => {
+        const card  = document.createElement("div");
+        const isSel = () => selected.includes(g.id);
+        card.className = "group-card" + (isSel() ? " selected" : "");
+        card.innerHTML = `
+          <div class="group-avatar" style="background:${COLORS[i % COLORS.length]}">${g.avatar}</div>
+          <div class="group-info"><div class="group-name">${g.name}</div></div>
+          <div class="group-check">${isSel() ? "✓" : ""}</div>`;
+        card.addEventListener("click", () => {
+          selected = selected.includes(g.id)
+            ? selected.filter(x => x !== g.id)
+            : [...selected, g.id];
+          renderGroups();
+        });
+        groupGrid.appendChild(card);
+      });
+      updateUI();
+    }
+
+    selectAllBtn.addEventListener("click", () => {
+      const filtered = GROUPS.filter(g => g.name.toLowerCase().includes(searchQuery.toLowerCase()));
+      selected = selected.length === filtered.length ? [] : filtered.map(g => g.id);
+      renderGroups();
+    });
+
+    refreshBtn.addEventListener("click", () => {
+      refreshBtn.style.transform = "rotate(360deg)";
+      refreshBtn.style.color     = "#25D366";
+      setTimeout(() => { refreshBtn.style.transform = ""; refreshBtn.style.color = ""; }, 500);
+      selected = [];
+      loadGroups();
+    });
+
+    searchInput.addEventListener("input", e => { searchQuery = e.target.value; renderGroups(); });
+    messageInput.addEventListener("input", () => { charCount.textContent = messageInput.value.length; updateUI(); });
+
+    // ────────────────────────────────────────────
+    // CSV
+    // ────────────────────────────────────────────
+    csvInput.addEventListener("change", e => {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = ev => {
+        const lines = ev.target.result
+          .split(/[\r\n]+/)
+          .map(l => l.trim())
+          .filter(l => l.length > 0 && /^\d+$/.test(l)); // digits only
+        csvNumbers = [...new Set(lines)]; // deduplicate
+        csvStatus.style.display = "block";
+        csvStatus.style.color   = csvNumbers.length > 0 ? "#34B7F1" : "#e53935";
+        csvStatus.textContent   = csvNumbers.length > 0
+          ? `✓ ${csvNumbers.length} phone number${csvNumbers.length !== 1 ? "s" : ""} loaded`
+          : "No valid numbers found — ensure numbers only, no headers, no spaces";
+        updateUI();
+      };
+      reader.readAsText(file);
+      csvInput.value = "";
+    });
+
+    // ────────────────────────────────────────────
+    // MEDIA
+    // ────────────────────────────────────────────
+    dropZone.addEventListener("dragover",  e => { e.preventDefault(); dropZone.classList.add("drag-active"); });
+    dropZone.addEventListener("dragleave", ()  => dropZone.classList.remove("drag-active"));
+    dropZone.addEventListener("drop", e => {
+      e.preventDefault();
+      dropZone.classList.remove("drag-active");
+      handleFiles(e.dataTransfer.files);
+    });
+    fileInput.addEventListener("change", e => { handleFiles(e.target.files); fileInput.value = ""; });
+
+    function handleFiles(files) {
+      const maxFiles = sendMode === "image-caption" ? 1 : 10;
+      Array.from(files)
+        .filter(f => f.type.startsWith("image/") || f.type.startsWith("video/"))
+        .forEach(f => {
+          if (mediaFiles.length >= maxFiles) return;
+          // For image-caption mode, replace existing instead of adding
+          if (sendMode === "image-caption") mediaFiles = [];
+          mediaFiles.push({
+            file: f, name: f.name,
+            type: f.type.startsWith("image/") ? "image" : "video",
+            size: (f.size / 1024 / 1024).toFixed(1) + " MB",
+            url:  URL.createObjectURL(f),
+          });
+        });
+      renderMedia();
+      updateUI();
+    }
+
+    function renderMedia() {
+      mediaPreviews.innerHTML = "";
+      if (mediaFiles.length === 0) { mediaPreviews.style.display = "none"; return; }
+      mediaFiles.forEach((m, i) => {
+        const thumb = document.createElement("div");
+        thumb.className = "media-thumb";
+        thumb.innerHTML = m.type === "image"
+          ? `<img src="${m.url}" alt="${m.name}" />`
+          : `<div class="video-placeholder"><span style="font-size:20px">🎬</span><span>${m.name}</span></div>`;
+        thumb.innerHTML += `<div class="size-badge">${m.size}</div><button class="remove-btn" type="button">✕</button>`;
+        thumb.querySelector(".remove-btn").addEventListener("click", e => {
+          e.preventDefault(); e.stopPropagation();
+          URL.revokeObjectURL(mediaFiles[i].url);
+          mediaFiles.splice(i, 1);
+          renderMedia(); updateUI();
+        });
+        mediaPreviews.appendChild(thumb);
+      });
+      const maxFiles = sendMode === "image-caption" ? 1 : 10;
+      if (mediaFiles.length < maxFiles) {
+        const addLabel = document.createElement("label");
+        addLabel.htmlFor   = "file-input";
+        addLabel.className = "add-more-btn";
+        addLabel.innerHTML = `<span class="plus">+</span><span>Add more</span>`;
+        mediaPreviews.appendChild(addLabel);
+      }
+      mediaPreviews.style.display = "flex";
+    }
+
+    // ────────────────────────────────────────────
+    // UI STATE
+    // ────────────────────────────────────────────
+    function updateUI() {
+      const hasText    = messageInput.value.trim().length > 0;
+      const hasMedia   = mediaFiles.length > 0;
+      const hasGroups  = selected.length > 0;
+      const hasNumbers = csvNumbers.length > 0;
+      const hasRecipients = hasGroups || hasNumbers;
+      const totalRecipients = selected.length + csvNumbers.length;
+
+      // Validate content per mode
+      let contentOk = false;
+      if (sendMode === "text")          contentOk = hasText;
+      if (sendMode === "image-caption") contentOk = hasMedia; // text optional (caption)
+      if (sendMode === "bulk")          contentOk = hasMedia || hasText;
+
+      const canSend = contentOk && hasRecipients && appStatus === "idle";
+
+      const filtered = GROUPS.filter(g => g.name.toLowerCase().includes(searchQuery.toLowerCase()));
+      countBadge.textContent   = `${selected.length} / ${GROUPS.length} selected`;
+      selectAllBtn.textContent = selected.length === filtered.length && filtered.length > 0 ? "Deselect all" : "Select all";
+
+      if (appStatus === "idle") {
+        sendBtn.className   = canSend ? "active" : "";
+        sendBtn.disabled    = !canSend;
+        sendBtn.textContent = `BROADCAST TO ${totalRecipients} RECIPIENT${totalRecipients !== 1 ? "S" : ""}`;
+      }
+    }
+
+    // ────────────────────────────────────────────
+    // SEND
+    // ────────────────────────────────────────────
+    sendBtn.addEventListener("click", async () => {
+      const hasText    = messageInput.value.trim().length > 0;
+      const hasMedia   = mediaFiles.length > 0;
+      const hasRecipients = selected.length > 0 || csvNumbers.length > 0;
+      if (!hasRecipients || appStatus !== "idle") return;
+
+      appStatus = "sending";
+      sendBtn.className = ""; sendBtn.disabled = true;
+      resultsBox.classList.remove("visible");
+      resultsList.innerHTML = "";
+      progressBox.classList.add("visible", "pop-in");
+      progressLabel.textContent = "Broadcasting...";
+      progressFill.style.width  = "0%";
+      const total = selected.length + csvNumbers.length;
+      progressCount.textContent = `0 / ${total}`;
+      sendBtn.textContent = "BROADCASTING...";
+
+      const formData = new FormData();
+      formData.append("message",  messageInput.value);
+      formData.append("groups",   JSON.stringify(selected));
+      formData.append("numbers",  JSON.stringify(csvNumbers));
+      formData.append("sendMode", sendMode);
+      mediaFiles.forEach(m => formData.append("media", m.file));
+
+      // Optimistic progress ticker
+      let fakeCount = 0;
+      const ticker = setInterval(() => {
+        if (fakeCount < total - 1) {
+          fakeCount++;
+          progressFill.style.width  = (fakeCount / total * 100).toFixed(0) + "%";
+          progressCount.textContent = `${fakeCount} / ${total}`;
+          sendBtn.textContent = `BROADCASTING TO ${fakeCount}/${total}...`;
+        }
+      }, 500);
+
+      try {
+        const res  = await fetch(`${API}/broadcast`, {
+          method: "POST", credentials: "include", body: formData,
+        });
+        const data = await res.json();
+        clearInterval(ticker);
+        progressBox.classList.remove("visible");
+
+        // Build results checklist
+        const allResults = data.results || [];
+        const succeeded  = allResults.filter(r => r.status === "sent").length;
+        const failed     = allResults.length - succeeded;
+
+        resultsSummary.textContent = `${succeeded} sent · ${failed} failed`;
+        resultsList.innerHTML = "";
+
+        // Groups first
+        allResults
+          .filter(r => r.type === "group")
+          .forEach(r => {
+            const group = GROUPS.find(g => g.id === r.id);
+            const name  = group ? group.name : r.id;
+            const item  = document.createElement("div");
+            item.className = `result-item ${r.status === "sent" ? "success" : "failed"}`;
+            item.innerHTML = `
+              <span class="result-icon">${r.status === "sent" ? "✅" : "❌"}</span>
+              <span class="result-name">${name}</span>
+              <span class="result-type">GROUP</span>`;
+            resultsList.appendChild(item);
+          });
+
+        // Phone numbers
+        allResults
+          .filter(r => r.type === "number")
+          .forEach(r => {
+            const item = document.createElement("div");
+            item.className = `result-item ${r.status === "sent" ? "success" : "failed"}`;
+            item.innerHTML = `
+              <span class="result-icon">${r.status === "sent" ? "✅" : "❌"}</span>
+              <span class="result-name">${r.id}</span>
+              <span class="result-type">NUMBER</span>`;
+            resultsList.appendChild(item);
+          });
+
+        resultsBox.classList.add("visible", "pop-in");
+        sendBtn.textContent = failed === 0
+          ? "✓ BROADCAST COMPLETE"
+          : `⚠ DONE · ${failed} FAILED`;
+
+      } catch (err) {
+        clearInterval(ticker);
+        progressBox.classList.remove("visible");
+        resultsSummary.textContent = "Request failed";
+        resultsList.innerHTML = `<div class="result-item failed"><span class="result-icon">❌</span><span class="result-name">Could not reach server. Try again.</span></div>`;
+        resultsBox.classList.add("visible", "pop-in");
+        sendBtn.textContent = "⚠ FAILED — TRY AGAIN";
+      }
+
+      appStatus = "done";
+
+      // After 8s, reset everything except groups list
+      setTimeout(() => {
+        appStatus = "idle";
+        messageInput.value = ""; charCount.textContent = "0";
+        selected   = []; mediaFiles = []; csvNumbers = [];
+        csvStatus.style.display = "none";
+        resultsBox.classList.remove("visible", "pop-in");
+        renderGroups(); renderMedia(); updateUI();
+      }, 8000);
+    });
+
+    // ── Init ──
+    checkAuth();
+  </script>
+</body>
+</html>
